@@ -11,8 +11,18 @@ export class RidesController {
     return this.ridesService.createRide(req.userId, dto, req.correlationId);
   }
 
+  @Get('active')
+  getActiveRides(@Req() req: any) {
+    return this.ridesService.getActiveRides(req.userId);
+  }
+
   @Get(':id')
   getRide(@Param('id') id: string) {
     return this.ridesService.getRide(id);
+  }
+
+  @Post(':id/end')
+  endRide(@Param('id') id: string, @Req() req: any) {
+    return this.ridesService.endRide(id, req.correlationId);
   }
 }

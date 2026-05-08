@@ -291,6 +291,39 @@ LRANGE  ride:xyz:candidateDrivers 0 -1    # Get all
 | `ride-events` | Dispatch worker, API | WebSocket service | `{ event, rideId, driverId, riderId, correlationId }` |
 | `location-events` | API (location endpoint) | WebSocket service | `{ driverId, lat, lng, region, correlationId }` |
 
+### 3.6 Rider Active Rides (SET)
+
+```
+Key:    rider:{riderId}:activeRides
+Type:   Set
+Members: ride UUIDs
+```
+
+**Operations**:
+```
+SCARD   rider:42:activeRides                    # Count (cap check)
+SADD    rider:42:activeRides "ride-uuid-1"      # Add on ride creation
+SREM    rider:42:activeRides "ride-uuid-1"      # Remove on terminal state
+SMEMBERS rider:42:activeRides                   # Get all (for reconnect)
+```
+
+**Why SET**:
+- O(1) for SADD, SREM, SCARD — no overhead on hot path
+- No duplicates — idempotent adds
+- SMEMBERS for reconnect (rejoin all ride rooms)
+- No TTL needed — explicit removal on terminal states ensures cleanup
+
+**Cap enforcement**:
+```typescript
+const count = await redis.scard(`rider:${riderId}:activeRides`);
+if (count >= MAX_ACTIVE_RIDES_PER_RIDER) throw BadRequestException;
+```
+
+**Cleanup triggers** (ride removed from SET):
+- `RIDE_ENDED` — trip completed
+- `RIDE_CANCELLED` — rider or driver cancelled
+- `NO_DRIVER_FOUND` — dispatch exhausted all retries
+
 **Why Pub/Sub over Streams**:
 - Fire-and-forget semantics are acceptable (if WS service is down, events are lost)
 - No need for consumer groups or message persistence
@@ -361,8 +394,8 @@ interface DispatchJobData {
               ▼              ▼              ▼
            DONE      DISPATCH job     Mark ride
                      batch #1         NO_DRIVER_FOUND
-                             │
-                             ▼
+                             │         + SREM from
+                             ▼         rider activeRides
                     (cycle repeats)
 ```
 
@@ -425,6 +458,38 @@ Headers: `X-User-Id: rider-uuid`, `X-Correlation-ID: corr-123`
   "dropoffLng": "72.9",
   "createdAt": "2024-06-22T10:00:00.000Z"
 }
+```
+
+**Error** (400 — ride cap exceeded):
+```json
+{
+  "statusCode": 400,
+  "message": "Maximum 3 concurrent rides allowed",
+  "correlationId": "corr-123",
+  "timestamp": "2024-06-22T10:00:00.000Z"
+}
+```
+
+#### GET /v1/rides/active
+
+**Response** (200):
+```json
+[
+  {
+    "id": "ride-uuid-1",
+    "riderId": "rider-uuid",
+    "status": "ACCEPTED",
+    "estimatedFare": "156.80",
+    ...
+  },
+  {
+    "id": "ride-uuid-2",
+    "riderId": "rider-uuid",
+    "status": "REQUESTED",
+    "estimatedFare": "220.00",
+    ...
+  }
+]
 ```
 
 #### POST /v1/drivers/:id/accept

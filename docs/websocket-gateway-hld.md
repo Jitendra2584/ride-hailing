@@ -93,6 +93,11 @@ A stateless, horizontally-scalable realtime WebSocket gateway for a multi-region
 | `socket:{userId}` | 24h | Connection metadata |
 | `dispatch:{rideId}:{driverId}:acked` | 12s | Delivery confirmation |
 
+**What we read + write (shared with API):**
+| Key | Type | Purpose |
+|---|---|---|
+| `rider:{riderId}:activeRides` | SET | Multi-ride tracking — read on connect (rejoin rooms), SREM on terminal events |
+
 ### 3.3 Redis Pub/Sub for Inter-Service Communication
 
 **Decision:** API service communicates with WS service exclusively via Redis Pub/Sub. No HTTP, no gRPC, no message queue.
@@ -194,6 +199,8 @@ API Service                    Redis                    WS Gateway              
     │                            │                          │── emit(RIDE_ASSIGNED) ───▶│
     │                            │                          │   to ride:{rideId}        │
 ```
+
+Note: A rider may be in multiple ride rooms simultaneously (up to 3 concurrent rides). All events include `rideId` for client-side disambiguation.
 
 ### 4.3 Location During Trip
 

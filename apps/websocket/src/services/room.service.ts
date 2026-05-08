@@ -30,10 +30,10 @@ export class RoomService {
     }
   }
 
-  joinRideRoom(server: Server, userId: string, role: 'DRIVER' | 'RIDER', rideId: string) {
+  async joinRideRoom(server: Server, userId: string, role: 'DRIVER' | 'RIDER', rideId: string) {
     const personalRoom = role === 'DRIVER' ? this.driverRoom(userId) : this.riderRoom(userId);
     // Fetch all sockets in the user's personal room and join them to ride room
-    server.in(personalRoom).socketsJoin(this.rideRoom(rideId));
+    await server.in(personalRoom).socketsJoin(this.rideRoom(rideId));
     this.logger.debug({ userId, rideId }, 'Joined ride room');
   }
 

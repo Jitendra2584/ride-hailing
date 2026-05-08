@@ -1,16 +1,18 @@
 import { Global, Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { DispatchWorker } from './dispatch.worker';
 import { PaymentWorker } from './payment.worker';
+import { DISPATCH_QUEUE, PAYMENT_QUEUE } from './dispatch.constants';
 
-export const DISPATCH_QUEUE = 'dispatch-queue';
-export const PAYMENT_QUEUE = 'payment-queue';
+export { DISPATCH_QUEUE, PAYMENT_QUEUE } from './dispatch.constants';
 
 @Global()
 @Module({
   imports: [
+    ConfigModule,
     BullModule.forRootAsync({
+      imports: [ConfigModule],
       useFactory: (config: ConfigService) => {
         const url = new URL(config.get<string>('redis.url')!);
         return {

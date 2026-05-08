@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../redis';
 import { rides } from '@repo/database';
-import { DISPATCH_QUEUE, PAYMENT_QUEUE } from './dispatch.module';
+import { DISPATCH_QUEUE, PAYMENT_QUEUE } from './dispatch.constants';
 
 export interface DispatchJobData {
   type: 'DISPATCH' | 'RETRY_CHECK';
@@ -93,6 +93,8 @@ export class DispatchWorker extends WorkerHost {
         .set({ status: 'NO_DRIVER_FOUND', updatedAt: new Date() })
         .where(eq(rides.id, rideId));
 
+      await this.redisService.removeRiderActiveRide(ride.riderId, rideId);
+
       // Notify rider via pub/sub
       await this.redisService.publish('ride-events', {
         event: 'NO_DRIVER_FOUND',
@@ -116,6 +118,8 @@ export class DispatchWorker extends WorkerHost {
         .update(rides)
         .set({ status: 'NO_DRIVER_FOUND', updatedAt: new Date() })
         .where(eq(rides.id, rideId));
+
+      await this.redisService.removeRiderActiveRide(ride.riderId, rideId);
 
       await this.redisService.publish('ride-events', {
         event: 'NO_DRIVER_FOUND',

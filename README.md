@@ -96,6 +96,7 @@ Stateless, horizontally-scalable realtime push service. No database — Redis on
 - **Zero global broadcasts** — every WebSocket emit targets a specific room
 - **Stateless services** — horizontal scaling by adding instances behind a load balancer
 - **Gateway-terminated auth** — JWT validation at NGINX, API trusts injected headers
+- **Multi-ride per rider** — riders can have up to 3 concurrent active rides (e.g., booking for family), tracked via Redis SET with automatic cleanup on ride completion/cancellation
 
 ## Quick Start
 

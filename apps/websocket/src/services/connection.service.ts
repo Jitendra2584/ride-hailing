@@ -42,13 +42,11 @@ export class ConnectionService {
       }
     }
 
-    // Rider-specific: rejoin ride room if active ride
+    // Rider-specific: rejoin all active ride rooms
     if (role === 'RIDER') {
-      const meta = await this.redis.getSocketMeta(userId);
-      // Check if rider has active ride (API sets this in rider meta)
-      const riderMeta = await this.redis.client.hgetall(`rider:${userId}:meta`);
-      if (riderMeta?.activeRideId) {
-        this.roomService.joinRideRoom(server, userId, role, riderMeta.activeRideId);
+      const activeRides = await this.redis.client.smembers(`rider:${userId}:activeRides`);
+      for (const rideId of activeRides) {
+        this.roomService.joinRideRoom(server, userId, role, rideId);
       }
     }
 

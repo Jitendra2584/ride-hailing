@@ -4,7 +4,7 @@ import { Job } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { RedisService } from '../../redis';
 import { payments } from '@repo/database';
-import { PAYMENT_QUEUE } from './dispatch.module';
+import { PAYMENT_QUEUE } from './dispatch.constants';
 
 export interface PaymentJobData {
   type: 'PROCESS_PAYMENT' | 'REFUND';

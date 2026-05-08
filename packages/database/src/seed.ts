@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import Redis from 'ioredis';
@@ -5,12 +6,23 @@ import * as schema from './schema';
 
 const REGIONS = ['mumbai-central', 'mumbai-western', 'delhi-ncr', 'bangalore-central', 'hyderabad-hitec'];
 
+// Fixed UUIDs for demo frontend
+const DEMO_RIDER_ID = '00000000-0000-4000-a000-000000000001';
+const DEMO_DRIVER_USER_ID = '00000000-0000-4000-a000-000000000002';
+const DEMO_DRIVER_ID = '00000000-0000-4000-a000-000000000003';
+
 async function seed() {
   const client = postgres(process.env.DATABASE_URL!);
   const db = drizzle(client, { schema });
   const redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
 
   console.log('Seeding database...');
+
+  // Seed demo rider and demo driver user with fixed UUIDs
+  await db.insert(schema.users).values([
+    { id: DEMO_RIDER_ID, name: 'Demo Rider', email: 'rider-demo@example.com', phone: '+919000000000' },
+    { id: DEMO_DRIVER_USER_ID, name: 'Demo Driver', email: 'driver-demo@example.com', phone: '+919000000001' },
+  ]).onConflictDoNothing();
 
   // Seed users
   const userValues = Array.from({ length: 100 }, (_, i) => ({
@@ -20,6 +32,15 @@ async function seed() {
   }));
   const users = await db.insert(schema.users).values(userValues).returning();
   console.log(`Seeded ${users.length} users`);
+
+  // Seed demo driver with fixed UUID
+  await db.insert(schema.drivers).values({
+    id: DEMO_DRIVER_ID,
+    userId: DEMO_DRIVER_USER_ID,
+    status: 'ONLINE' as const,
+    region: 'mumbai-central',
+    rating: 4.8,
+  }).onConflictDoNothing();
 
   // Seed drivers (first 50 users are also drivers)
   const driverValues = users.slice(0, 50).map((user, i) => ({
@@ -35,7 +56,10 @@ async function seed() {
   console.log('Seeding Redis...');
   const pipeline = redis.pipeline();
 
-  for (const driver of drivers) {
+  // Include demo driver in Redis seeding
+  const allDrivers = [{ id: DEMO_DRIVER_ID, region: 'mumbai-central' }, ...drivers];
+
+  for (const driver of allDrivers) {
     const region = driver.region || REGIONS[0]!;
     const lat = 19.0 + Math.random() * 0.1;
     const lng = 72.8 + Math.random() * 0.1;

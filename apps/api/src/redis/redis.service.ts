@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import Redis from 'ioredis';
-import { REDIS_CLIENT } from './redis.module';
+import { REDIS_CLIENT } from './redis.constants';
 
 @Injectable()
 export class RedisService {
@@ -115,8 +115,35 @@ export class RedisService {
     await this.redis.set(`dispatch:${rideId}:${driverId}:acked`, '1', 'EX', 12);
   }
 
+  // --- Rider Active Rides SET ---
+  async addRiderActiveRide(riderId: string, rideId: string): Promise<void> {
+    await this.redis.sadd(`rider:${riderId}:activeRides`, rideId);
+  }
+
+  async removeRiderActiveRide(riderId: string, rideId: string): Promise<void> {
+    await this.redis.srem(`rider:${riderId}:activeRides`, rideId);
+  }
+
+  async getRiderActiveRideCount(riderId: string): Promise<number> {
+    return this.redis.scard(`rider:${riderId}:activeRides`);
+  }
+
+  async getRiderActiveRides(riderId: string): Promise<string[]> {
+    return this.redis.smembers(`rider:${riderId}:activeRides`);
+  }
+
   // --- Pub/Sub (always includes correlationId) ---
   async publish(channel: string, payload: Record<string, any>): Promise<void> {
     await this.redis.publish(channel, JSON.stringify(payload));
+  }
+
+  // --- Ride OTP ---
+  async setRideOtp(rideId: string, otp: number): Promise<void> {
+    await this.redis.set(`ride:${rideId}:otp`, otp.toString(), 'EX', 3600);
+  }
+
+  async getRideOtp(rideId: string): Promise<number | null> {
+    const val = await this.redis.get(`ride:${rideId}:otp`);
+    return val ? parseInt(val, 10) : null;
   }
 }

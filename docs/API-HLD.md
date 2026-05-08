@@ -232,6 +232,23 @@ The system follows an **event-driven, Redis-first architecture** where real-time
 
 **Trade-off**: If the gateway is bypassed, the API is unprotected. Mitigated by network policies (API not publicly accessible, only via gateway).
 
+### 4.9 Multi-Ride Per Rider (Capped at 3)
+
+**Decision**: Allow a single rider to have up to 3 concurrent active rides. Track active rides in a Redis SET (`rider:{riderId}:activeRides`).
+
+**Why**:
+- Real-world use case — booking for family members, scheduling rides for others
+- DB schema already supports multiple rides per rider (no schema change needed)
+- Redis SET provides O(1) add/remove/count operations
+- Cap prevents abuse (surge gaming, dispatch queue flooding)
+
+**Lifecycle**:
+- `SADD` on ride creation (after DB insert, before dispatch)
+- `SREM` on terminal states: `RIDE_ENDED`, `RIDE_CANCELLED`, `NO_DRIVER_FOUND`
+- `SCARD` check at ride creation to enforce cap
+
+**Trade-off**: Rider receives WebSocket events for multiple rides on the same connection. Client must disambiguate by `rideId` field (already present in every event payload).
+
 ---
 
 ## 5. Data Flow Diagrams
@@ -241,11 +258,13 @@ The system follows an **event-driven, Redis-first architecture** where real-time
 ```
 Rider App → Gateway → API Server
                          │
+                         ├─→ Redis: SCARD rider:{riderId}:activeRides (cap check ≤ 3)
                          ├─→ Redis: GET surge:{region}
                          ├─→ PostgreSQL: INSERT ride (REQUESTED)
                          ├─→ Redis: ZREVRANGE region:{region}:drivers
                          ├─→ Redis: RPUSH ride:{id}:candidateDrivers
                          ├─→ Redis: SET ride:{id}:retryCount = 0
+                         ├─→ Redis: SADD rider:{riderId}:activeRides ride:{id}
                          └─→ BullMQ: dispatch-queue.add(DISPATCH)
                                       │
                                       ▼
@@ -323,3 +342,4 @@ Driver App → Gateway → API Server
 4. **Multi-region deployment**: Region-local Redis + PostgreSQL with cross-region replication
 5. **Driver ETA**: Integrate with mapping service for actual ETA instead of Haversine
 6. **Fraud detection**: ML pipeline consuming ride-events from Redis Pub/Sub
+7. **Configurable ride cap**: Per-user ride limits based on rider tier (e.g., premium riders get higher cap)

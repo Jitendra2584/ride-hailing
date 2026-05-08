@@ -105,17 +105,19 @@ export class DriversService {
     await this.redisService.releaseLock(driverLockKey, rideId);
     await this.redisService.releaseLock(rideLockKey, driverId);
 
-    // 7. Publish RIDE_ACCEPTED event
+    // 7. Publish RIDE_ACCEPTED event with OTP
+    const otp = await this.redisService.getRideOtp(rideId);
     await this.redisService.publish('ride-events', {
       event: 'RIDE_ACCEPTED',
       rideId,
       driverId,
       riderId: ride.riderId,
       correlationId,
+      payload: { otp },
     });
 
     this.logger.log({ correlationId, rideId, driverId }, 'Ride accepted');
-    return { rideId, driverId, status: 'ACCEPTED' };
+    return { rideId, driverId, status: 'ACCEPTED', otp };
   }
 
   async updateStatus(driverId: string, dto: UpdateStatusDto, correlationId: string) {

@@ -156,9 +156,11 @@ regionRoom(region: string)    → `region:${region}`     // e.g. region:indore-w
 | DRIVER_ONLINE | JOIN `region:{region}` |
 | DRIVER_OFFLINE | LEAVE `region:{region}` |
 | RIDE_ASSIGNED (from pub/sub) | JOIN driver + rider into `ride:{rideId}` |
-| RIDE_ENDED / RIDE_CANCELLED | LEAVE driver + rider from `ride:{rideId}` |
+| RIDE_ENDED / RIDE_CANCELLED | LEAVE driver + rider from `ride:{rideId}`, SREM from rider activeRides |
+| NO_DRIVER_FOUND | SREM from rider activeRides |
 | Disconnect | Auto-leave all (Socket.IO built-in) |
-| Reconnect + active ride | Rejoin `ride:{rideId}` |
+| Reconnect (rider) | SMEMBERS `rider:{id}:activeRides` → rejoin ALL active ride rooms |
+| Reconnect (driver) + active ride | Rejoin `ride:{rideId}` |
 
 ### Cross-Node Room Join
 
@@ -213,9 +215,9 @@ server.in('rider:42').socketsJoin('ride:ride_abc');
    c. IF status=ON_TRIP && rideId:
       - roomService.joinRideRoom(server, userId, 'DRIVER', rideId)
 4. IF role=RIDER:
-   a. Check rider:{userId}:meta for activeRideId
-   b. IF activeRideId:
-      - roomService.joinRideRoom(server, userId, 'RIDER', activeRideId)
+   a. redis.smembers(`rider:{userId}:activeRides`)  → get ALL active ride IDs
+   b. FOR EACH rideId in activeRides:
+      - roomService.joinRideRoom(server, userId, 'RIDER', rideId)
 ```
 
 ### Disconnect Handler (connection.service.ts)
@@ -304,19 +306,22 @@ switch (event) {
 
   case 'RIDE_ENDED':
     server.to(`ride:${rideId}`).emit('RIDE_ENDED', {...});
-    // Cleanup: leave ride room
+    // Cleanup: leave ride room + remove from rider's active rides
     roomService.leaveRideRoom(server, driverId, 'DRIVER', rideId);
     roomService.leaveRideRoom(server, riderId, 'RIDER', rideId);
+    redis.srem(`rider:${riderId}:activeRides`, rideId);
     break;
 
   case 'RIDE_CANCELLED':
     server.to(`ride:${rideId}`).emit('RIDE_CANCELLED', {...});
     roomService.leaveRideRoom(server, driverId, 'DRIVER', rideId);
     roomService.leaveRideRoom(server, riderId, 'RIDER', rideId);
+    redis.srem(`rider:${riderId}:activeRides`, rideId);
     break;
 
   case 'NO_DRIVER_FOUND':
     server.to(`rider:${riderId}`).emit('NO_DRIVER_FOUND', {...});
+    redis.srem(`rider:${riderId}:activeRides`, rideId);
     break;
 }
 ```
@@ -432,7 +437,8 @@ location-events message received
 │                                    │        │ rideId               │
 │                                    │        │ region               │
 ├─────────────────────────────────────────────────────────────────────┤
-│ rider:{id}:meta                    │ HASH   │ activeRideId         │
+│ rider:{id}:activeRides             │ SET    │ members = ride UUIDs │
+│                                    │        │ (up to 3 concurrent) │
 ├─────────────────────────────────────────────────────────────────────┤
 │ region:{region}:drivers            │ ZSET   │ score=timestamp      │
 │                                    │        │ member=driverId      │

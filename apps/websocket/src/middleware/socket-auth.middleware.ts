@@ -16,6 +16,8 @@ export interface AuthenticatedSocket extends Socket {
 const logger = new Logger('SocketAuth');
 
 export function createSocketAuthMiddleware(jwtSecret: string, tokenRefreshWarnSec: number) {
+  const isDev = process.env.NODE_ENV === 'development';
+
   return (socket: Socket, next: (err?: Error) => void) => {
     const token = socket.handshake.auth?.token || socket.handshake.headers?.authorization?.replace('Bearer ', '');
 
@@ -25,7 +27,17 @@ export function createSocketAuthMiddleware(jwtSecret: string, tokenRefreshWarnSe
     }
 
     try {
-      const payload = jwt.verify(token, jwtSecret) as { sub?: string; userId?: string; role: string; region: string; exp: number };
+      let payload: { sub?: string; userId?: string; role: string; region: string; exp: number };
+
+      if (isDev) {
+        // In dev mode, decode token without signature verification
+        const parts = token.split('.');
+        if (parts.length !== 3) return next(new Error('INVALID_TOKEN'));
+        payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
+      } else {
+        payload = jwt.verify(token, jwtSecret) as typeof payload;
+      }
+
       const userId = payload.sub || payload.userId;
 
       if (!userId || !payload.role || !payload.region) {
