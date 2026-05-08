@@ -1,3 +1,5 @@
+> ⚡ **Built entirely in 1 day as an assessment** — Full backend with complete business logic, real-time WebSocket infrastructure, distributed queue orchestration, and scalable architecture. Frontend is minimal given the time constraint.
+
 # Ride-Hailing Platform
 
 A production-grade, horizontally-scalable, multi-region ride-hailing platform built with an event-driven, Redis-first architecture.
