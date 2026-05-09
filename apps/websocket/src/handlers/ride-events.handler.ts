@@ -92,6 +92,16 @@ export class RideEventsHandler implements OnModuleInit {
         }
         break;
 
+      case 'PAYMENT_SUCCESS':
+      case 'PAYMENT_FAILED':
+        if (riderId) {
+          this.server.to(this.roomService.riderRoom(riderId)).emit(event, { rideId, correlationId, ...payload });
+        }
+        if (driverId) {
+          this.server.to(this.roomService.driverRoom(driverId)).emit(event, { rideId, correlationId, ...payload });
+        }
+        break;
+
       default:
         this.logger.warn({ event, correlationId }, 'Unknown ride event');
     }

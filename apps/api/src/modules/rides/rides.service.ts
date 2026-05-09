@@ -75,6 +75,7 @@ export class RidesService {
       batchNumber: 0,
       candidateDriverIds: firstBatch,
       correlationId,
+      estimatedFare,
     });
 
     // 8. Track active ride for rider

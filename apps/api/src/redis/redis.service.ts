@@ -92,6 +92,10 @@ export class RedisService {
     return this.redis.lrange(`ride:${rideId}:candidateDrivers`, 0, -1);
   }
 
+  async removeCandidate(rideId: string, driverId: string): Promise<void> {
+    await this.redis.lrem(`ride:${rideId}:candidateDrivers`, 0, driverId);
+  }
+
   // --- Retry Count ---
   async setRetryCount(rideId: string, count: number): Promise<void> {
     const key = `ride:${rideId}:retryCount`;

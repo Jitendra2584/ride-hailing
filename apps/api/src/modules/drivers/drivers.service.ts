@@ -5,7 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../redis';
 import { DriversRepository } from './drivers.repository';
 import { RidesRepository } from '../rides/rides.repository';
-import { UpdateLocationDto, AcceptRideDto, UpdateStatusDto } from './dto/driver.dto';
+import { UpdateLocationDto, AcceptRideDto, RejectRideDto, UpdateStatusDto } from './dto/driver.dto';
 import { DISPATCH_QUEUE } from '../dispatch/dispatch.module';
 
 @Injectable()
@@ -63,6 +63,13 @@ export class DriversService {
     });
 
     return { updated: true };
+  }
+
+  async rejectRide(driverId: string, dto: RejectRideDto, correlationId: string) {
+    const { rideId } = dto;
+    await this.redisService.removeCandidate(rideId, driverId);
+    this.logger.log({ correlationId, rideId, driverId }, 'Driver rejected ride');
+    return { rideId, driverId, status: 'REJECTED' };
   }
 
   async acceptRide(driverId: string, dto: AcceptRideDto, correlationId: string) {

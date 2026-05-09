@@ -14,6 +14,7 @@ export interface DispatchJobData {
   batchNumber: number;
   candidateDriverIds?: string[];
   correlationId: string;
+  estimatedFare?: string;
 }
 
 const DATABASE = 'DATABASE';
@@ -45,7 +46,7 @@ export class DispatchWorker extends WorkerHost {
   }
 
   private async handleDispatch(data: DispatchJobData): Promise<void> {
-    const { rideId, region, batchNumber, candidateDriverIds, correlationId } = data;
+    const { rideId, region, batchNumber, candidateDriverIds, correlationId, estimatedFare } = data;
     this.logger.log({ correlationId, rideId, batchNumber }, 'Dispatching ride to drivers');
 
     // Publish NEW_RIDE_REQUEST to each candidate driver via Redis Pub/Sub
@@ -56,6 +57,7 @@ export class DispatchWorker extends WorkerHost {
         driverId,
         region,
         correlationId,
+        payload: { estimatedFare },
       });
       // Track ACK with TTL
       await this.redisService.setDispatchAck(rideId, driverId);
@@ -138,6 +140,7 @@ export class DispatchWorker extends WorkerHost {
       batchNumber: nextBatch,
       candidateDriverIds: nextCandidateIds,
       correlationId,
+      estimatedFare: data.estimatedFare,
     });
   }
 }

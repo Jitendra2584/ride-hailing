@@ -11,6 +11,7 @@ export interface PaymentJobData {
   paymentId: string;
   rideId: string;
   riderId: string;
+  driverId?: string;
   method: 'ONLINE' | 'CASH';
   amount: string;
   correlationId: string;
@@ -44,6 +45,15 @@ export class PaymentWorker extends WorkerHost {
         .update(payments)
         .set({ status: 'COLLECTED_BY_DRIVER' })
         .where(eq(payments.id, paymentId));
+
+      await this.redisService.publish('ride-events', {
+        event: 'PAYMENT_SUCCESS',
+        rideId,
+        riderId,
+        driverId: data.driverId,
+        correlationId,
+        payload: { method: 'CASH' },
+      });
       return;
     }
 
@@ -62,6 +72,7 @@ export class PaymentWorker extends WorkerHost {
       event: success ? 'PAYMENT_SUCCESS' : 'PAYMENT_FAILED',
       rideId,
       riderId,
+      driverId: data.driverId,
       paymentId,
       correlationId,
     });

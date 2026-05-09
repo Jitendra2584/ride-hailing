@@ -18,6 +18,12 @@ export class AcceptRideDto {
   rideId!: string;
 }
 
+export class RejectRideDto {
+  @IsString()
+  @IsNotEmpty()
+  rideId!: string;
+}
+
 export class UpdateStatusDto {
   @IsString()
   @IsIn(['ONLINE', 'OFFLINE'])

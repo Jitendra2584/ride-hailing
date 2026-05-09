@@ -1,6 +1,6 @@
 import { Controller, Post, Body, Param, Req } from '@nestjs/common';
 import { DriversService } from './drivers.service';
-import { UpdateLocationDto, AcceptRideDto, UpdateStatusDto } from './dto/driver.dto';
+import { UpdateLocationDto, AcceptRideDto, RejectRideDto, UpdateStatusDto } from './dto/driver.dto';
 
 @Controller('v1/drivers')
 export class DriversController {
@@ -14,6 +14,11 @@ export class DriversController {
   @Post(':id/accept')
   acceptRide(@Param('id') id: string, @Body() dto: AcceptRideDto, @Req() req: any) {
     return this.driversService.acceptRide(id, dto, req.correlationId);
+  }
+
+  @Post(':id/reject')
+  rejectRide(@Param('id') id: string, @Body() dto: RejectRideDto, @Req() req: any) {
+    return this.driversService.rejectRide(id, dto, req.correlationId);
   }
 
   @Post(':id/status')
